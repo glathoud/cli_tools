@@ -34,7 +34,8 @@
 set -euo pipefail
 
 # 1. Parse arguments (-a / --all for unrestricted mode, plus optional IP)
-ALL_TRAFFIC=false
+
+ALL_TRAFFIC=""
 PHONE_IP=""
 
 for arg in "$@"; do
@@ -53,10 +54,33 @@ for arg in "$@"; do
   esac
 done
 
-echo "ALL_TRAFFIC: ${ALL_TRAFFIC}"
+ALL_EXTRA_RULE_FOR_WSTUNNEL=''
+FINAL="direct"
+SOME_EXTRA_RULE=""
+if [[ -n "${ALL_TRAFFIC}" ]]; then
+    ALL_EXTRA_RULE_FOR_WSTUNNEL=',{ "process_name": ["wstunnel"], "action": "route", "outbound": "direct" }'
+    FINAL="everyproxy"
+else
+    SOME_EXTRA_RULE=$(cat <<EOF
+      ,{
+        "process_name": [
+          "firefox", "firefox-bin", "chrome", "chromium", "brave",
+          "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3"
+        ],
+        "action": "route",
+        "outbound": "everyproxy"
+      }
+EOF
+                   )
+fi
+
+echo "ALL_TRAFFIC:   ${ALL_TRAFFIC}"
+if [[ -n "${ALL_EXTRA_RULE_FOR_WSTUNNEL}" ]]; then
+    echo "=> EXTRA RULE: ${ALL_EXTRA_RULE_FOR_WSTUNNEL}"
+fi
 
 # 2. Resolve PHONE_IP (CLI arg -> mDNS ping -> fallback)
-PHONE_IP="${1:-}"
+
 if [[ -z "$PHONE_IP" ]]; then
   PING_IP=$(ping -c1 -W1 every-proxy.local 2>/dev/null | head -1 | awk -F'[()]' '{print $2}' || true)
   if [[ "$PING_IP" == "192.168."* ]]; then
@@ -100,17 +124,11 @@ cat > "$CONF" <<EOF
   ],
   "route": {
     "auto_detect_interface": true,
-    "final": "direct",
+    "final": "${FINAL}",
     "rules": [
-      { "ip_is_private": true, "action": "route", "outbound": "direct" },
-      {
-        "process_name": [
-          "firefox", "firefox-bin", "chrome", "chromium", "brave",
-          "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3"
-        ],
-        "action": "route",
-        "outbound": "everyproxy"
-      }
+      { "ip_is_private": true, "action": "route", "outbound": "direct" }
+      ${ALL_EXTRA_RULE_FOR_WSTUNNEL}
+      ${SOME_EXTRA_RULE}
     ]
   }
 }
