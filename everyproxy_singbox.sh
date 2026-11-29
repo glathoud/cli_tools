@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+
+# Connect your computer through your phone's EveryProxy
+# so as to benefit from any VPN running on your phone.
+#
+# Provided under the Boost License, see file ./LICENSE
+# Use at your own risk.
+#
+# Note that by default, only a fixed list of applications are
+# directed to it, so that background system connection noise stays
+# on your local ISP network. You can edit that list of applications,
+# see "process_name" further below.
+#
+# Alternatively, if you want the redirect to run system-wide, use
+# the -a or --all option
+#
+#
+# Requisites
+#
+# install sing-box from:
+# https://sing-box.sagernet.org/installation/package-manager/#repository-installation
+#
+# Use:
+# ./everyproxy_singbox.sh --all 192.168.<shown_by_everyproxy_SOCKS5>
+# ./everyproxy_singbox.sh -a 192.168.<shown_by_everyproxy_SOCKS5>
+# ./everyproxy_singbox.sh 192.168.<shown_by_everyproxy_SOCKS5>
+#
+# If you just do:
+# ./everyproxy_singbox.sh
+#
+# then it tries to resolve the everyproxy IP from every-proxy.local
+# but usually it is not a 192.168.*.* IP so that does not work.
+
+set -euo pipefail
+
+# 1. Parse arguments (-a / --all for unrestricted mode, plus optional IP)
+ALL_TRAFFIC=false
+PHONE_IP=""
+
+for arg in "$@"; do
+  case "$arg" in
+    -a|--all)
+      ALL_TRAFFIC=true
+      ;;
+    -h|--help)
+      echo "Usage: $0 [-a|--all] [PHONE_IP]"
+      echo "  -a, --all   Route ALL non-private system traffic (disable process_name whitelist)"
+      exit 0
+      ;;
+    *)
+      PHONE_IP="$arg"
+      ;;
+  esac
+done
+
+echo "ALL_TRAFFIC: ${ALL_TRAFFIC}"
+
+# 2. Resolve PHONE_IP (CLI arg -> mDNS ping -> fallback)
+PHONE_IP="${1:-}"
+if [[ -z "$PHONE_IP" ]]; then
+  PING_IP=$(ping -c1 -W1 every-proxy.local 2>/dev/null | head -1 | awk -F'[()]' '{print $2}' || true)
+  if [[ "$PING_IP" == "192.168."* ]]; then
+    PHONE_IP="$PING_IP"
+  else
+    PHONE_IP="192.168.0.100"
+  fi
+fi
+
+echo "Using EveryProxy at ${PHONE_IP}:1080"
+
+# 3. Generate temporary sing-box config in /run (RAM)
+CONF=$(mktemp /tmp/everyproxy-singbox.XXXXXX.json)
+trap 'rm -f "$CONF"' EXIT
+
+cat > "$CONF" <<EOF
+{
+  "log": { "level": "info" },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "singtun0",
+      "address": ["172.19.0.1/30"],
+      "auto_route": true,
+      "auto_redirect": true,
+      "strict_route": true
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "everyproxy",
+      "server": "${PHONE_IP}",
+      "server_port": 1080
+    },
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "final": "direct",
+    "rules": [
+      { "ip_is_private": true, "action": "route", "outbound": "direct" },
+      {
+        "process_name": [
+          "firefox", "firefox-bin", "chrome", "chromium", "brave",
+          "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3"
+        ],
+        "action": "route",
+        "outbound": "everyproxy"
+      }
+    ]
+  }
+}
+EOF
+
+# 4. Run sing-box (automatically creates & tears down TUN + routes)
+sudo sing-box run -c "$CONF"
