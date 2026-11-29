@@ -122,11 +122,21 @@ cat > "$CONF" <<EOF
       "tag": "direct"
     }
   ],
+  "dns": {
+    "servers": [
+      { "tag": "local-dns", "type": "local" },
+      { "tag": "remote-dns", "type": "tls", "server": "1.1.1.1", "detour": "everyproxy" }
+    ],
+    "final": "local-dns",
+    "strategy": "ipv4_only"
+  },
   "route": {
     "auto_detect_interface": true,
+    "default_domain_resolver": "local-dns",
     "final": "${FINAL}",
     "rules": [
-      { "ip_is_private": true, "action": "route", "outbound": "direct" }
+      { "protocol": "dns", "action": "hijack-dns" }
+      ,{ "ip_is_private": true, "action": "route", "outbound": "direct" }
       ${SOME_EXTRA_RULE}
     ]
   }
