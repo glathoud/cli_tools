@@ -58,7 +58,7 @@ ALL_EXTRA_RULE_FOR_WSTUNNEL=''
 FINAL="direct"
 SOME_EXTRA_RULE=""
 if [[ -n "${ALL_TRAFFIC}" ]]; then
-    ALL_EXTRA_RULE_FOR_WSTUNNEL=',{ "process_name": ["wstunnel"], "action": "route", "outbound": "direct" }'
+    #ALL_EXTRA_RULE_FOR_WSTUNNEL=',{ "process_name": ["wstunnel"], "action": "route", "outbound": "direct" }'
     FINAL="everyproxy"
 else
     SOME_EXTRA_RULE=$(cat <<EOF
@@ -75,9 +75,9 @@ EOF
 fi
 
 echo "ALL_TRAFFIC:   ${ALL_TRAFFIC}"
-if [[ -n "${ALL_EXTRA_RULE_FOR_WSTUNNEL}" ]]; then
-    echo "=> EXTRA RULE: ${ALL_EXTRA_RULE_FOR_WSTUNNEL}"
-fi
+#if [[ -n "${ALL_EXTRA_RULE_FOR_WSTUNNEL}" ]]; then
+#    echo "=> EXTRA RULE: ${ALL_EXTRA_RULE_FOR_WSTUNNEL}"
+#fi
 
 # 2. Resolve PHONE_IP (CLI arg -> mDNS ping -> fallback)
 
@@ -94,7 +94,7 @@ echo "Using EveryProxy at ${PHONE_IP}:1080"
 
 # 3. Generate temporary sing-box config in /run (RAM)
 CONF=$(mktemp /tmp/everyproxy-singbox.XXXXXX.json)
-trap 'rm -f "$CONF"' EXIT
+#xxx trap 'rm -f "$CONF"' EXIT
 
 cat > "$CONF" <<EOF
 {
@@ -127,7 +127,6 @@ cat > "$CONF" <<EOF
     "final": "${FINAL}",
     "rules": [
       { "ip_is_private": true, "action": "route", "outbound": "direct" }
-      ${ALL_EXTRA_RULE_FOR_WSTUNNEL}
       ${SOME_EXTRA_RULE}
     ]
   }
