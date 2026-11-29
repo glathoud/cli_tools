@@ -94,7 +94,7 @@ echo "Using EveryProxy at ${PHONE_IP}:1080"
 
 # 3. Generate temporary sing-box config in /run (RAM)
 CONF=$(mktemp /tmp/everyproxy-singbox.XXXXXX.json)
-#xxx trap 'rm -f "$CONF"' EXIT
+trap 'rm -f "$CONF"' EXIT
 
 cat > "$CONF" <<EOF
 {
