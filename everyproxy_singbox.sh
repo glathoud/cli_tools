@@ -3,6 +3,15 @@
 # Connect your computer through your phone's EveryProxy
 # so as to benefit from any VPN running on your phone.
 #
+# Short example:
+# ./everyproxy_singbox.sh 192.168.xxx.xxx
+#
+# Other usage: connect your twinfi hotspot to a local tunnel
+# endpoint offered via socks5.
+#
+# Short example:
+# ./everyproxy_singbox.sh 127.0.0.1
+#
 # Provided under the Boost License, see file ./LICENSE
 # Use at your own risk.
 #
