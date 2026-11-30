@@ -65,7 +65,8 @@ else
       ,{
         "process_name": [
           "firefox", "firefox-bin", "chrome", "chromium", "brave",
-          "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3"
+          "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3",
+          "twinfi", "dnsmasq"
         ],
         "action": "route",
         "outbound": "everyproxy"
@@ -79,7 +80,24 @@ echo "ALL_TRAFFIC:   ${ALL_TRAFFIC}"
 #    echo "=> EXTRA RULE: ${ALL_EXTRA_RULE_FOR_WSTUNNEL}"
 #fi
 
-# 2. Resolve PHONE_IP (CLI arg -> mDNS ping -> fallback)
+# 2. Prepare rule for twinfi, if present
+
+TWINFI_SUBNET=""
+if [ -x "$(command -v twinfi)" ]; then
+    TWINFI_SUBNET=$( (twinfi status | grep -o -E 'Subnet [^ ,]+' | grep -o -E '[^ ,a-zA-Z]+') || echo "" )
+fi
+echo "TWINFI_SUBNET: $TWINFI_SUBNET"
+
+TWINFI_RULE=""
+if [[ -n "${TWINFI_SUBNET}" ]]; then
+    TWINFI_RULE=$(cat <<EOF
+    ,{ "source_ip_cidr": [ "${TWINFI_SUBNET}" ], "outbound": "everyproxy" }
+EOF
+              )
+fi
+echo "TWINFI_RULE: ${TWINFI_RULE}"
+
+# 3. Resolve PHONE_IP (CLI arg -> mDNS ping -> fallback)
 
 if [[ -z "$PHONE_IP" ]]; then
   PING_IP=$(ping -c1 -W1 every-proxy.local 2>/dev/null | head -1 | awk -F'[()]' '{print $2}' || true)
@@ -92,7 +110,7 @@ fi
 
 echo "Using EveryProxy at ${PHONE_IP}:1080"
 
-# 3. Generate temporary sing-box config in /run (RAM)
+# 4. Generate temporary sing-box config in /run (RAM)
 CONF=$(mktemp /tmp/everyproxy-singbox.XXXXXX.json)
 trap 'rm -f "$CONF"' EXIT
 
@@ -136,6 +154,7 @@ cat > "$CONF" <<EOF
     "final": "${FINAL}",
     "rules": [
       { "protocol": "dns", "action": "hijack-dns" }
+      ${TWINFI_RULE}
       ,{ "ip_is_private": true, "action": "route", "outbound": "direct" }
       ${SOME_EXTRA_RULE}
     ]
@@ -143,5 +162,5 @@ cat > "$CONF" <<EOF
 }
 EOF
 
-# 4. Run sing-box (automatically creates & tears down TUN + routes)
+# 5. Run sing-box (automatically creates & tears down TUN + routes)
 sudo sing-box run -c "$CONF"
