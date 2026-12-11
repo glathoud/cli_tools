@@ -75,7 +75,8 @@ else
         "process_name": [
           "firefox", "firefox-bin", "chrome", "chromium", "brave",
           "qterminal", "bash", "zsh", "curl", "wget", "git", "ssh", "python3",
-          "twinfi", "dnsmasq"
+          "twinfi", "dnsmasq",
+          "signal", "signal-desktop", "/opt/Signal/signal-desktop", "Telegram"
         ],
         "action": "route",
         "outbound": "everyproxy"
