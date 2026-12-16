@@ -31,4 +31,13 @@ EOF
 echo
 cat "$CONF"
 
-naive "${CONF}"
+# Instead of just:
+#
+#naive "${CONF}"
+#
+# we make sure that killing will actually kill the "naive" process
+# (and also make sure to remove the temporary conf file)
+
+exec 3< "$CONF"
+rm -f "$CONF"
+exec $(which naive) --config /dev/fd/3
