@@ -13,7 +13,7 @@ set -euo pipefail
 
 PROXY_URL="$1" # including basic_auth in the URL when relevant
 
-CONF=$(mktemp /tmp/naive_wrap.XXXXXX.json)
+CONF=$(mktemp /tmp/naiveproxy_wrap.XXXXXX.json)
 
 echo
 echo "temp file CONF: $CONF"
@@ -28,8 +28,9 @@ cat > "$CONF" <<EOF
 }
 EOF
 
-echo
-cat "$CONF"
+# only to debug (may contain basic_auth info, so better not print)
+#echo
+#cat "$CONF"
 
 # Instead of just:
 #
