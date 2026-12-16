@@ -38,6 +38,7 @@ cat "$CONF"
 # we make sure that killing will actually kill the "naive" process
 # (and also make sure to remove the temporary conf file)
 
-exec 3< "$CONF"
+exec {myfd}< "$CONF"
+echo "myfd: $myfd"
 rm -f "$CONF"
-exec $(which naive) --config /dev/fd/3
+exec $(which naive) --config /dev/fd/${myfd}
